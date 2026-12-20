@@ -152,6 +152,7 @@ def open_page(url):
 def fetch_reviews(url, limit = 100):
     url = shared_url(url)
     product_url = None
+    retried_empty = False
     visited = set()
     try:
         for hop in range(5):
@@ -205,11 +206,16 @@ def fetch_reviews(url, limit = 100):
                         raise ReviewsUnavailable('Halaman terlalu besar untuk dibaca.', product_url)
 
                 html = buf.decode('utf-8', errors = 'replace')
-                if re.search(r'<title[^>]*>[^<]*(captcha|log[ -]?in|verifikasi|access denied)', html, re.I):
+                if re.search(r'<title[^>]*>[^<]*(captcha|log[ -]?in|masuk|verifikasi|access denied)', html, re.I):
                     raise ReviewsUnavailable(BLOCKED, product_url)
 
                 texts = public_reviews(html)
                 if not texts and platform == 'Tokopedia' and url != product_url:
+                    if not retried_empty and 'memerlukan javascript' in html.lower() and 'Ulasan Pembeli' not in html:
+                        retried_empty = True
+                        visited.remove(url)
+                        time.sleep(1)
+                        continue
                     url = product_url
                     continue
 
