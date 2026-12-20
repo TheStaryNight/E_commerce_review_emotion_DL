@@ -75,7 +75,7 @@ def charts(frame):
         )
         areas = st.columns([1, 1.2]) if not compare else [st.container(), st.container()]
         areas[0].markdown('**Distribusi emosi**')
-        areas[0].altair_chart(ring.properties(height = 210), use_container_width = True)
+        areas[0].altair_chart(ring.properties(height = 210), width = 'stretch')
 
     target = st.container() if single else areas[1]
     target.markdown('**Probabilitas tiap emosi**' if single else '**Rata-rata keyakinan per prediksi emosi**')
@@ -87,7 +87,7 @@ def charts(frame):
     bars = bars.mark_bar(size = 23, cornerRadiusEnd = 3).encode(color = color) + bars.mark_text(
         align = 'left', dx = 5, color = '#142C4A'
     ).encode(text = alt.Text('Rata:Q', format = '.1f'))
-    target.altair_chart(bars.properties(height = 192).configure_view(strokeWidth = 0), use_container_width = True)
+    target.altair_chart(bars.properties(height = 192).configure_view(strokeWidth = 0), width = 'stretch')
 
 
 def emotion_color(label):
@@ -98,14 +98,14 @@ def show_table(frame):
     columns = [k for k in frame if not k.startswith('P ')]
     view = frame[columns].copy()
     emotions = [k for k in columns if k in ['Emosi', 'Kontrol', 'DAPT + MTL']]
-    styled = view.style.applymap(emotion_color, subset = emotions)
+    styled = view.style.map(emotion_color, subset = emotions)
     settings = {'Ulasan': st.column_config.TextColumn('Ulasan', width = 'large')}
 
     for col in columns:
         if col.startswith('Keyakinan'):
             settings[col] = st.column_config.ProgressColumn(col, min_value = 0, max_value = 100, format = '%.1f%%')
 
-    st.dataframe(styled, column_config = settings, hide_index = True, use_container_width = True)
+    st.dataframe(styled, column_config = settings, hide_index = True, width = 'stretch')
 
 
 def summary(frame):

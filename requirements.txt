@@ -1,11 +1,11 @@
-torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.6.0%2Bcpu-cp312-cp312-linux_x86_64.whl#sha256=59e78aa0c690f70734e42670036d6b541930b8eabbaa18d94e090abf14cc4d91
-transformers==4.46.3
-tokenizers==0.20.3
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.11.0%2Bcpu-cp314-cp314-manylinux_2_28_x86_64.whl#sha256=f8481ea9088e4e5b81178a75aabdbb658bde8639bc1a15fd5d8f930abc966735
+transformers==4.57.6
+tokenizers==0.22.2
 huggingface-hub==0.36.2
-streamlit==1.45.1
-pandas==2.2.3
-numpy==1.26.4
+streamlit==1.54.0
+pandas==2.3.3
+numpy==2.4.2
 requests==2.32.5
-altair==5.4.1
-matplotlib==3.9.4
-safetensors==0.5.3
+altair==5.5.0
+matplotlib==3.10.8
+safetensors==0.7.0
