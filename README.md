@@ -12,6 +12,6 @@ Data penelitian berasal dari [PRDECT-ID](https://data.mendeley.com/datasets/574v
 
 ## Menjalankan aplikasi
 
-Gunakan Python 3.12 dan pasang dependensi dengan `pip install -r requirements.txt`. Jalankan `streamlit run app.py` dari direktori ini.
+Di Linux x86_64, gunakan Python 3.12 dan pasang dependensi dengan `pip install -r requirements.txt`. Jalankan `streamlit run app.py` dari direktori ini.
 
 Untuk inferensi, siapkan variabel `MODEL_DIR` yang mengarah ke folder model dan tokenizer di komputer, atau atur `HF_REPO_ID` dan `HF_TOKEN` di Streamlit Secrets. Token hanya memerlukan izin baca pada repositori model. Aplikasi memuat satu model pada satu waktu untuk menghemat RAM. Pemuatan awal bisa lebih lama karena aplikasi perlu mengunduh bobot.
