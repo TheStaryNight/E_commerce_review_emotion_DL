@@ -13,11 +13,11 @@ import pandas as pd
 import streamlit as st
 
 from model import LABELS, NAMES, predict
-from scraper import ScraperError, fetch_reviews
+from scraper import ReviewsUnavailable, ScraperError, fetch_reviews
 from utils import COLORS, clean, export_csv, read_csv, results
 
 
-st.set_page_config(page_title = 'Emosi Ulasan', layout = 'wide')
+st.set_page_config(page_title="Emosi dalam ulasan produk", layout="wide")
 
 sample = Path(__file__).with_name('sample_reviews.csv').read_bytes()
 palette = alt.Scale(domain = list(LABELS), range = [COLORS[k] for k in LABELS])
@@ -142,6 +142,7 @@ with st.sidebar:
     st.download_button('Unduh 15 contoh ulasan', sample, 'sample_reviews.csv', 'text/csv')
     if st.button('Bersihkan hasil'):
         st.session_state.pop('analysis', None)
+        st.session_state.pop('missing_reviews', None)
 
 st.title('Emosi dalam ulasan produk')
 st.write('Kenali emosi pembeli dari ulasan berbahasa Indonesia dan periksa prediksi yang meragukan.')
@@ -151,17 +152,34 @@ a, b, c, d = st.tabs(['Link produk', 'Tempel ulasan', 'Unggah CSV', 'Coba satu k
 with a:
     with st.form('product'):
         url = st.text_input('Tautan produk Tokopedia atau Shopee', max_chars = 2048, placeholder = 'https://www.tokopedia.com/toko/produk')
-        st.caption('Hanya ulasan yang tersedia di halaman publik. Jika toko meminta login, gunakan teks atau CSV.')
+        st.caption('Kami membaca ulasan yang tampil di halaman publik pertama. Jika ulasan tidak terbaca, kamu bisa menempelkannya di sini.')
         go = st.form_submit_button('Ambil dan analisis', type = 'primary')
 
     if go:
         st.session_state.pop('analysis', None)
+        st.session_state.pop('missing_reviews', None)
+        st.session_state.pop('copied_reviews', None)
         try:
             with st.spinner('Membaca halaman produk...'):
                 site, product, items = read_public(url.strip(), limit)
-            analyze(items, 'Link produk ' + site)
+            analyze(items, f'{site}, halaman pertama ({product})')
+        except ReviewsUnavailable as exc:
+            st.session_state.missing_reviews = (str(exc), exc.product_url)
         except ScraperError as exc:
             st.warning(str(exc))
+
+    if 'missing_reviews' in st.session_state:
+        message, product_url = st.session_state.missing_reviews
+        st.info(message)
+        if product_url:
+            st.link_button('Buka halaman produk', product_url)
+
+        with st.form('copied'):
+            pasted = st.text_area('Salin ulasan pembeli lalu tempel di sini, satu per baris',
+                                  key = 'copied_reviews', height = 120, max_chars = 400000)
+            if st.form_submit_button('Analisis ulasan yang ditempel', type = 'primary'):
+                st.session_state.pop('analysis', None)
+                analyze(pasted.splitlines(), 'Ulasan yang ditempel manual')
 
     if st.button('Coba dengan 15 contoh ulasan'):
         st.session_state.pop('analysis', None)
@@ -201,7 +219,7 @@ if 'analysis' in st.session_state:
     else:
         st.divider()
         st.subheader('Hasil analisis')
-        st.caption(origin + '. Hasil hanya mencakup ulasan unik yang berhasil dibaca.')
+        st.text(origin + '. Hasil hanya mencakup ulasan unik yang berhasil dibaca.')
         primary = output[arms[0]]
         table = primary.copy()
 
