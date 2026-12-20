@@ -25,6 +25,16 @@ SHORT = {'tokopedia.link', 'tk.tokopedia.com', 'shp.ee', 'id.shp.ee', 's.shopee.
 BLOCKED = 'Marketplace meminta verifikasi atau membatasi akses ke halaman ini.'
 
 
+def shared_url(value):
+    links = re.findall(r"""https://[^\s<>"']+""", value, re.I)
+    if len(links) != 1:
+        raise ScraperError('Masukkan satu tautan HTTPS produk Tokopedia atau Shopee Indonesia.')
+
+    link = links[0].rstrip('.,!)]}')
+    parse_url(link)
+    return link
+
+
 def parse_url(url):
     try:
         u = urlsplit(url.strip())
@@ -40,7 +50,7 @@ def parse_url(url):
             return 'pendek', path
 
         if host in SHOPEE:
-            match = re.fullmatch(r'(?:product/(\d+)/(\d+)|[^/]*-i\.(\d+)\.(\d+))', path)
+            match = re.fullmatch(r'(?:(?:universal-link/)?product/(\d+)/(\d+)|[^/]*-i\.(\d+)\.(\d+))', path)
             if not match:
                 raise ScraperError('Tautan Shopee perlu memuat ID toko dan produk.')
             return 'Shopee', '/'.join(v for v in match.groups() if v)
@@ -68,8 +78,10 @@ class PublicHTML(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         props = dict(attrs)
-        if tag == 'script' and props.get('type', '').lower() == 'application/ld+json':
+        if tag == 'script' and (props.get('type') or '').lower().split(';')[0].strip() == 'application/ld+json':
             self.stack.append(('script', tag))
+        elif props.get('itemprop') == 'reviewBody' and props.get('content'):
+            self.items.append(props['content'])
         elif props.get('itemprop') == 'reviewBody' or props.get('data-testid') == 'lblItemUlasan':
             self.stack.append(('text', tag))
         elif tag == 'br' and self.stack:
@@ -104,6 +116,8 @@ def public_reviews(html):
             if isinstance(node, dict):
                 if isinstance(node.get('reviewBody'), str):
                     items.append(node['reviewBody'])
+                elif node.get('@type') == 'Review' and isinstance(node.get('description'), str):
+                    items.append(node['description'])
                 for field in ('@graph', 'mainEntity', 'review', 'reviews', 'itemReviewed'):
                     if field in node:
                         pending.append(node[field])
@@ -111,8 +125,32 @@ def public_reviews(html):
     return clean(items, 100)
 
 
+def open_page(url):
+    headers = {
+        'User-Agent': 'PRDECT-ReviewDemo/1.0',
+        'Accept': 'text/html,application/xhtml+xml',
+        'Accept-Language': 'id-ID,id;q=0.9',
+        'Cache-Control': 'no-cache'
+    }
+    for attempt in range(2):
+        try:
+            response = requests.get(
+                url, timeout = (8, 12) if not attempt else (12, 25),
+                allow_redirects = False, stream = True, headers = headers
+            )
+        except requests.Timeout:
+            if attempt:
+                raise
+        else:
+            if attempt or response.status_code not in (502, 503, 504) or 'Retry-After' in response.headers:
+                return response
+            response.close()
+
+        time.sleep(1)
+
+
 def fetch_reviews(url, limit = 100):
-    url = url.strip()
+    url = shared_url(url)
     product_url = None
     visited = set()
     try:
@@ -142,10 +180,7 @@ def fetch_reviews(url, limit = 100):
             if hop:
                 time.sleep(0.6)
 
-            with requests.get(
-                url, timeout = (12, 18), allow_redirects = False, stream = True,
-                headers = {'User-Agent': 'PRDECT-ReviewDemo/1.0', 'Accept': 'text/html'}
-            ) as response:
+            with open_page(url) as response:
                 if response.is_redirect:
                     url = urljoin(url, response.headers['Location'])
                     continue
@@ -187,7 +222,9 @@ def fetch_reviews(url, limit = 100):
                 return platform, product, texts[:max(1, min(100, limit))]
 
     except requests.Timeout as exc:
-        raise ReviewsUnavailable('Marketplace terlalu lama merespons. Coba lagi nanti.', product_url) from exc
+        site = platform if product_url else 'Penyedia tautan pendek'
+        stage = 'koneksi' if isinstance(exc, requests.ConnectTimeout) else 'respons halaman'
+        raise ReviewsUnavailable(f'{site} belum dapat dijangkau setelah dua percobaan. Batas waktu {stage} terlewati.', product_url) from exc
     except (requests.RequestException, UnicodeError, RecursionError, ValueError) as exc:
         raise ReviewsUnavailable('Halaman marketplace tidak dapat dibaca saat ini.', product_url) from exc
 

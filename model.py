@@ -8,7 +8,7 @@ import streamlit as st
 
 
 LABELS = ('Anger', 'Fear', 'Happy', 'Love', 'Sadness')
-NAMES = {'dapt_mtl': 'DAPT + MTL', 'kontrol': 'Kontrol'}
+NAMES = {'dapt_mtl': 'DAPT + MTL', 'kontrol': 'IndoBERT Baseline'}
 
 
 @st.cache_resource(show_spinner = False)

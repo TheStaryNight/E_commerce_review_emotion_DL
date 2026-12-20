@@ -21,7 +21,6 @@ st.set_page_config(page_title="Emosi dalam ulasan produk", layout="wide")
 
 sample = Path(__file__).with_name('sample_reviews.csv').read_bytes()
 palette = alt.Scale(domain = list(LABELS), range = [COLORS[k] for k in LABELS])
-read_public = st.cache_data(ttl = 300, max_entries = 20, show_spinner = False)(fetch_reviews)
 
 
 def analyze(items, origin):
@@ -97,7 +96,7 @@ def emotion_color(label):
 def show_table(frame):
     columns = [k for k in frame if not k.startswith('P ')]
     view = frame[columns].copy()
-    emotions = [k for k in columns if k in ['Emosi', 'Kontrol', 'DAPT + MTL']]
+    emotions = [k for k in columns if k == 'Emosi' or k in NAMES.values()]
     styled = view.style.map(emotion_color, subset = emotions)
     settings = {'Ulasan': st.column_config.TextColumn('Ulasan', width = 'large')}
 
@@ -152,7 +151,7 @@ a, b, c, d = st.tabs(['Link produk', 'Tempel ulasan', 'Unggah CSV', 'Coba satu k
 with a:
     with st.form('product'):
         url = st.text_input('Tautan produk Tokopedia atau Shopee', max_chars = 2048, placeholder = 'https://www.tokopedia.com/toko/produk')
-        st.caption('Kami membaca ulasan yang tampil di halaman publik pertama. Jika ulasan tidak terbaca, kamu bisa menempelkannya di sini.')
+        st.caption('Setiap klik mengambil ulasan langsung dari halaman publik pertama. Kamu juga bisa menempelkan pesan berisi satu link produk.')
         go = st.form_submit_button('Ambil dan analisis', type = 'primary')
 
     if go:
@@ -160,8 +159,8 @@ with a:
         st.session_state.pop('missing_reviews', None)
         st.session_state.pop('copied_reviews', None)
         try:
-            with st.spinner('Membaca halaman produk...'):
-                site, product, items = read_public(url.strip(), limit)
+            with st.spinner('Mengambil ulasan dari marketplace. Jika koneksi lambat, aplikasi akan mencoba sekali lagi.'):
+                site, product, items = fetch_reviews(url, limit)
             analyze(items, f'{site}, halaman pertama ({product})')
         except ReviewsUnavailable as exc:
             st.session_state.missing_reviews = (str(exc), exc.product_url)
@@ -235,10 +234,10 @@ if 'analysis' in st.session_state:
 
             table = pd.DataFrame({
                 'Ulasan': primary.Ulasan,
-                'Kontrol': primary.Emosi,
-                'Keyakinan kontrol': primary.Keyakinan,
-                'DAPT + MTL': other.Emosi,
-                'Keyakinan MTL': other.Keyakinan,
+                NAMES['kontrol']: primary.Emosi,
+                'Keyakinan ' + NAMES['kontrol']: primary.Keyakinan,
+                NAMES['dapt_mtl']: other.Emosi,
+                'Keyakinan ' + NAMES['dapt_mtl']: other.Keyakinan,
                 'Sentimen': other.Sentimen,
                 'Berbeda': changed.map({True: 'Ya', False: 'Tidak'}),
                 'Catatan': (primary.Catatan.ne('') | other.Catatan.ne('')).map({True: 'Kurang yakin', False: ''})
@@ -246,7 +245,7 @@ if 'analysis' in st.session_state:
             for key, values in output.items():
                 for col in values:
                     if col.startswith('P '):
-                        table['P ' + key + ' ' + col[2:]] = values[col]
+                        table['P ' + NAMES[key] + ' ' + col[2:]] = values[col]
         else:
             st.write('Model **' + NAMES[selected] + '**')
             summary(primary)
@@ -282,5 +281,4 @@ if 'analysis' in st.session_state:
 st.divider()
 st.caption('Prototipe penelitian PRDECT-ID. Macro F1 ensemble berkisar 65% sampai 71%. Demo menggunakan satu seed. '
            'Fear dan Sadness sering tertukar. Keyakinan model tidak menjamin prediksi benar.')
-st.caption('Untuk demo akademik skala kecil. Teks dan CSV hanya diproses selama sesi. Hasil akses tautan publik '
-           'tersimpan di memori hingga lima menit. Hindari memasukkan data pribadi.')
+st.caption('Untuk demo akademik skala kecil. Hasil hanya tersedia selama sesi. Hindari memasukkan data pribadi.')
