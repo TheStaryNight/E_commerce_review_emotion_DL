@@ -1,17 +1,17 @@
-# Emosi dalam ulasan produk
+# Klasifikasi Emosi pada Ulasan Produk Berbahasa Indonesia
 
-Coba 15 ulasan contoh atau masukkan ulasan berbahasa Indonesia. Aplikasi memprediksi satu dari lima emosi, yaitu Anger, Fear, Happy, Love atau Sadness.
+“Takut barangnya rusak di jalan” dan “Kecewa, barangnya sampai dalam keadaan rusak” sama-sama mengungkapkan sentimen negatif. Ulasan pertama menunjukkan kekhawatiran, sedangkan ulasan kedua menunjukkan kekecewaan.
 
-Pilih **Bandingkan kedua model** untuk melihat hasil Kontrol dan DAPT + MTL. Keduanya menggunakan IndoBERT Large dengan seed 128 pada pembagian data berdasarkan produk. DAPT + MTL juga memprediksi sentimen positif atau negatif.
+Proyek ini menguji kemampuan IndoBERT Large dalam membedakan lima emosi pembeli, yaitu Anger, Fear, Happy, Love, dan Sadness. Data penelitian berasal dari [PRDECT-ID](https://data.mendeley.com/datasets/574v66hf2v/1), yang berisi 5.400 ulasan Tokopedia dari 29 kategori produk.
 
-Demo ini memakai model tunggal per konfigurasi. Hasilnya bisa berbeda dari hasil ensemble pada presentasi. Gunakan prediksi untuk eksplorasi dan periksa kembali ulasan yang ambigu.
+Demo membandingkan dua model. Model **Kontrol** belajar mengenali emosi dari ulasan berlabel. Model **DAPT + MTL** lebih dulu mempelajari bahasa yang digunakan dalam ulasan produk, lalu belajar memprediksi emosi dan sentimen secara bersamaan.
 
-Tautan Tokopedia dan Shopee hanya bisa dibaca jika halaman publik memuat teks ulasan. Jika ulasan tidak tersedia, gunakan teks atau CSV. Hindari memasukkan data pribadi.
+## Cara mencoba demo
 
-Data penelitian berasal dari [PRDECT-ID](https://data.mendeley.com/datasets/574v66hf2v/1). Model dasarnya adalah [IndoBERT Large](https://huggingface.co/indobenchmark/indobert-large-p2). Contoh bawaan merupakan teks buatan.
+1. Pilih **Coba satu kalimat**, masukkan ulasan, lalu klik **Prediksi emosi**.
+2. Lihat emosi yang dipilih model dan probabilitas untuk setiap emosi di bagian **Hasil analisis**.
+3. Untuk membandingkan hasilnya, centang **Bandingkan kedua model** di bagian **Pengaturan**, lalu jalankan prediksi lagi.
 
-## Menjalankan aplikasi
+Untuk mencoba banyak ulasan sekaligus, buka **Link produk** dan klik **Coba dengan 15 contoh ulasan**. Kamu juga bisa menempelkan satu ulasan per baris atau mengunggah CSV. Hasilnya bisa difilter berdasarkan emosi dan diunduh sebagai CSV.
 
-Di Linux x86_64, gunakan Python 3.12 dan pasang dependensi dengan `pip install -r requirements.txt`. Jalankan `streamlit run app.py` dari direktori ini.
-
-Untuk inferensi, siapkan variabel `MODEL_DIR` yang mengarah ke folder model dan tokenizer di komputer, atau atur `HF_REPO_ID` dan `HF_TOKEN` di Streamlit Secrets. Token hanya memerlukan izin baca pada repositori model. Aplikasi memuat satu model pada satu waktu untuk menghemat RAM. Pemuatan awal bisa lebih lama karena aplikasi perlu mengunduh bobot.
+Tautan Tokopedia dan Shopee hanya bisa diproses jika teks ulasan tersedia di halaman publik. Jika ulasan tidak terbaca, gunakan **Tempel ulasan** atau **Unggah CSV**.
