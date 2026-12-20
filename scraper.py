@@ -22,13 +22,13 @@ class ReviewsUnavailable(ScraperError):
 TOKO = {'tokopedia.com', 'www.tokopedia.com', 'm.tokopedia.com', 'tokopedia.link', 'tk.tokopedia.com'}
 SHOPEE = {'shopee.co.id', 'www.shopee.co.id', 'shp.ee', 'id.shp.ee', 's.shopee.co.id'}
 SHORT = {'tokopedia.link', 'tk.tokopedia.com', 'shp.ee', 'id.shp.ee', 's.shopee.co.id'}
-BLOCKED = 'Marketplace meminta verifikasi atau membatasi akses ke halaman ini.'
+BLOCKED = 'The marketplace requires verification or restricts access to this page.'
 
 
 def shared_url(value):
     links = re.findall(r"""https://[^\s<>"']+""", value, re.I)
     if len(links) != 1:
-        raise ScraperError('Masukkan satu tautan HTTPS produk Tokopedia atau Shopee Indonesia.')
+        raise ScraperError('Enter one HTTPS product link from Tokopedia or Shopee Indonesia.')
 
     link = links[0].rstrip('.,!)]}')
     parse_url(link)
@@ -40,11 +40,11 @@ def parse_url(url):
         u = urlsplit(url.strip())
         host = u.hostname
         if u.scheme != 'https' or host not in TOKO | SHOPEE or u.netloc.lower() != host:
-            raise ScraperError('Gunakan tautan HTTPS produk Tokopedia atau Shopee Indonesia.')
+            raise ScraperError('Use an HTTPS product link from Tokopedia or Shopee Indonesia.')
 
         path = u.path.strip('/')
         if not path or '\\' in path or re.search(r'[\x00-\x20]|%2f|%5c|%2e|(?:^|/)\.\.?(?:/|$)', path, re.I):
-            raise ScraperError('Salin tautan lengkap dari halaman produk.')
+            raise ScraperError('Copy the full link from the product page.')
 
         if host in SHORT:
             return 'pendek', path
@@ -52,7 +52,7 @@ def parse_url(url):
         if host in SHOPEE:
             match = re.fullmatch(r'(?:(?:universal-link/)?product/(\d+)/(\d+)|[^/]*-i\.(\d+)\.(\d+))', path)
             if not match:
-                raise ScraperError('Tautan Shopee perlu memuat ID toko dan produk.')
+                raise ScraperError('The Shopee link must include the shop and product IDs.')
             return 'Shopee', '/'.join(v for v in match.groups() if v)
 
         parts = path.split('/')
@@ -60,12 +60,12 @@ def parse_url(url):
             parts.pop()
 
         if len(parts) != 2 or not all(parts) or parts[0] in {'login', 'register', 'search', 'help', 'redirect'}:
-            raise ScraperError('Tautan Tokopedia perlu memuat nama toko dan kode produk.')
+            raise ScraperError('The Tokopedia link must include the store name and product identifier.')
 
         return 'Tokopedia', '/'.join(parts)
 
     except (TypeError, ValueError, AttributeError) as exc:
-        raise ScraperError('Format tautan tidak valid.') from exc
+        raise ScraperError('Invalid link format.') from exc
 
 
 class PublicHTML(HTMLParser):
@@ -161,7 +161,7 @@ def fetch_reviews(url, limit = 100):
             except ScraperError as exc:
                 if not hop:
                     raise
-                raise ReviewsUnavailable('Marketplace mengalihkan tautan ke luar halaman produk.', product_url) from exc
+                raise ReviewsUnavailable('The marketplace redirected this link away from the product page.', product_url) from exc
 
             u = urlsplit(url)
             if platform == 'pendek':
@@ -194,16 +194,16 @@ def fetch_reviews(url, limit = 100):
                     continue
 
                 if response.status_code != 200:
-                    raise ReviewsUnavailable(f'Halaman tidak tersedia (HTTP {response.status_code}).', product_url)
+                    raise ReviewsUnavailable(f'Page unavailable (HTTP {response.status_code}).', product_url)
 
                 if platform == 'pendek':
-                    raise ReviewsUnavailable('Tautan pendek belum mengarah ke produk. Coba salin alamat lengkap dari browser.')
+                    raise ReviewsUnavailable('This short link did not lead to a product. Copy the full address from your browser.')
 
                 buf = bytearray()
                 for part in response.iter_content(32768):
                     buf.extend(part)
                     if len(buf) > 4_000_000:
-                        raise ReviewsUnavailable('Halaman terlalu besar untuk dibaca.', product_url)
+                        raise ReviewsUnavailable('The page is too large to process.', product_url)
 
                 html = buf.decode('utf-8', errors = 'replace')
                 if re.search(r'<title[^>]*>[^<]*(captcha|log[ -]?in|masuk|verifikasi|access denied)', html, re.I):
@@ -220,18 +220,18 @@ def fetch_reviews(url, limit = 100):
                     continue
 
                 if not texts:
-                    message = f'Tautan {platform} dikenali, tetapi halaman publik tidak menampilkan teks ulasan.'
+                    message = f'The {platform} link is valid, but the public page has no readable review text.'
                     if re.search(r'please enable javascript|memerlukan javascript', html, re.I):
-                        message = f'Tautan {platform} dikenali. Halaman memerlukan JavaScript dan teks ulasan belum tersedia untuk dibaca otomatis.'
+                        message = f'The {platform} link is valid. The page requires JavaScript, so the app could not fetch review text automatically.'
                     raise ReviewsUnavailable(message, product_url)
 
                 return platform, product, texts[:max(1, min(100, limit))]
 
     except requests.Timeout as exc:
-        site = platform if product_url else 'Penyedia tautan pendek'
-        stage = 'koneksi' if isinstance(exc, requests.ConnectTimeout) else 'respons halaman'
-        raise ReviewsUnavailable(f'{site} belum dapat dijangkau setelah dua percobaan. Batas waktu {stage} terlewati.', product_url) from exc
+        site = platform if product_url else 'The short link provider'
+        stage = 'Connection' if isinstance(exc, requests.ConnectTimeout) else 'Page response'
+        raise ReviewsUnavailable(f'{site} did not respond after two attempts. {stage} timed out.', product_url) from exc
     except (requests.RequestException, UnicodeError, RecursionError, ValueError) as exc:
-        raise ReviewsUnavailable('Halaman marketplace tidak dapat dibaca saat ini.', product_url) from exc
+        raise ReviewsUnavailable('The app could not read the marketplace page. Please try again later.', product_url) from exc
 
-    raise ReviewsUnavailable('Tautan berulang kali dialihkan. Coba alamat lengkap produk.', product_url)
+    raise ReviewsUnavailable('Too many redirects. Try the full product link.', product_url)

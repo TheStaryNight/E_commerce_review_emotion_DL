@@ -12,12 +12,12 @@ Demo membandingkan dua model. **IndoBERT Baseline** menggunakan IndoBERT Large y
 
 [Buka demo di Streamlit](https://ecommercereviewemotion.streamlit.app/)
 
-1. Pilih **Coba satu kalimat**, masukkan ulasan, lalu klik **Prediksi emosi**.
-2. Lihat emosi yang dipilih model dan probabilitas untuk setiap emosi di bagian **Hasil analisis**.
-3. Untuk membandingkan hasilnya, centang **Bandingkan kedua model** di bagian **Pengaturan**, lalu jalankan prediksi lagi.
+1. Pilih **Single review**, masukkan ulasan, lalu klik **Predict emotion**.
+2. Lihat emosi yang dipilih model dan probabilitas untuk setiap emosi di bagian **Analysis results**.
+3. Untuk membandingkan hasilnya, centang **Compare both models** di bagian **Settings**, lalu jalankan prediksi lagi.
 
-Untuk mencoba banyak ulasan sekaligus, buka **Link produk** dan klik **Coba dengan 15 contoh ulasan**. Kamu juga bisa menempelkan satu ulasan per baris atau mengunggah CSV. Hasilnya bisa difilter berdasarkan emosi dan diunduh sebagai CSV.
+Untuk mencoba banyak ulasan sekaligus, buka **Product link** dan klik **Try 15 sample reviews**. Kamu juga bisa menempelkan satu ulasan per baris atau mengunggah CSV. Hasilnya bisa difilter berdasarkan emosi dan diunduh sebagai CSV.
 
-Di **Link produk**, tempel tautan Tokopedia atau Shopee Indonesia, lalu klik **Ambil dan analisis**. Kamu juga bisa menempelkan pesan berisi satu tautan pendek. Setiap klik meminta ulasan langsung dari marketplace. Hasil hanya mencakup ulasan unik yang terbaca di halaman publik pertama, sesuai batas yang kamu pilih.
+Di **Product link**, tempel tautan Tokopedia atau Shopee Indonesia, lalu klik **Fetch and analyze**. Kamu juga bisa menempelkan pesan berisi satu tautan pendek. Setiap klik meminta ulasan langsung dari marketplace. Hasil hanya mencakup ulasan unik yang terbaca di halaman publik pertama, sesuai batas yang kamu pilih.
 
-Jika halaman meminta login, membutuhkan JavaScript, atau tidak merespons, analisis otomatis bisa gagal. Demo tidak mengganti ulasan yang gagal dimuat dengan data contoh. Untuk menganalisis secara manual, buka halaman produk, tempel satu ulasan per baris, lalu pilih **Analisis ulasan yang ditempel**.
+Jika halaman meminta login, membutuhkan JavaScript, atau tidak merespons, analisis otomatis bisa gagal. Demo tidak mengganti ulasan yang gagal dimuat dengan data contoh. Untuk menganalisis secara manual, buka halaman produk, tempel satu ulasan per baris, lalu pilih **Analyze pasted reviews**.

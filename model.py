@@ -30,7 +30,7 @@ def locate(arm):
     repo = os.getenv('HF_REPO_ID')
     token = os.getenv('HF_TOKEN')
     if not token or not repo:
-        raise FileNotFoundError('Akses model belum diatur.')
+        raise FileNotFoundError('Model access has not been configured.')
 
     def download(filename):
         return Path(hf_hub_download(
@@ -73,7 +73,7 @@ def load_model(arm):
     config = BertConfig.from_pretrained(source, local_files_only = True)
 
     if (config.num_hidden_layers, config.hidden_size, config.vocab_size) != (24, 1024, 30522):
-        raise ValueError('Konfigurasi encoder tidak sesuai dengan IndoBERT Large.')
+        raise ValueError('The encoder configuration does not match IndoBERT Large.')
 
     weights = torch.load(path, map_location = 'cpu', weights_only = True, mmap = True)
 
@@ -91,7 +91,7 @@ def load_model(arm):
 
 def predict(texts, arm, progress = None):
     if arm not in NAMES or not texts:
-        raise ValueError('Pilih model dan masukkan setidaknya satu ulasan.')
+        raise ValueError('Select a model and enter at least one review.')
 
     lock, cache = resources()
     with lock:

@@ -17,7 +17,7 @@ from scraper import ReviewsUnavailable, ScraperError, fetch_reviews
 from utils import COLORS, clean, export_csv, read_csv, results
 
 
-st.set_page_config(page_title="Emosi dalam ulasan produk", layout="wide")
+st.set_page_config(page_title="Emotions in Product Reviews", layout="wide")
 
 sample = Path(__file__).with_name('sample_reviews.csv').read_bytes()
 palette = alt.Scale(domain = list(LABELS), range = [COLORS[k] for k in LABELS])
@@ -26,14 +26,14 @@ palette = alt.Scale(domain = list(LABELS), range = [COLORS[k] for k in LABELS])
 def analyze(items, origin):
     texts = clean(items, limit)
     if not texts:
-        st.warning('Masukkan minimal satu ulasan yang berisi teks.')
+        st.warning('Enter at least one review with text.')
         return
 
     progress = st.progress(0.0)
     output = {}
     try:
         for index, key in enumerate(arms):
-            with st.spinner('Memuat dan menjalankan ' + NAMES[key] + '...'):
+            with st.spinner('Running ' + NAMES[key] + '...'):
                 def update(fraction):
                     progress.progress((index + fraction) / len(arms))
 
@@ -46,46 +46,46 @@ def analyze(items, origin):
         st.session_state.pop('diff_filter', None)
 
     except FileNotFoundError:
-        st.error('Model belum tersedia. Coba lagi setelah aplikasi selesai dimuat.')
+        st.error('The model is still loading. Please try again shortly.')
     except Exception as exc:
-        st.error('Model gagal memproses ulasan. Periksa konfigurasi tokenizer, bobot, dan memori.')
-        print('Kendala prediksi', type(exc).__name__, flush = True)
+        st.error('The model could not process these reviews. Try fewer reviews or check the model configuration.')
+        print('Prediction error', type(exc).__name__, flush = True)
     finally:
         progress.empty()
 
 
 def charts(frame):
-    counts = frame.groupby('Emosi').size().reindex(LABELS, fill_value = 0)
-    values = counts.rename('Jumlah').reset_index()
-    values['Porsi'] = values.Jumlah / len(frame)
-    values['Rata'] = frame.groupby('Emosi').Keyakinan.mean().reindex(LABELS).values
+    counts = frame.groupby('Emotion').size().reindex(LABELS, fill_value = 0)
+    values = counts.rename('Count').reset_index()
+    values['Share'] = values.Count / len(frame)
+    values['Score'] = frame.groupby('Emotion').Confidence.mean().reindex(LABELS).values
     single = len(frame) == 1
 
     if single:
-        values['Rata'] = [frame.iloc[0]['P ' + name] * 100 for name in LABELS]
+        values['Score'] = [frame.iloc[0]['P ' + name] * 100 for name in LABELS]
 
-    color = alt.Color('Emosi:N', scale = palette, legend = None)
+    color = alt.Color('Emotion:N', scale = palette, legend = None)
     base = alt.Chart(values)
     if not single:
         ring = base.mark_arc(innerRadius = 58, outerRadius = 91, stroke = 'white').encode(
-            theta = 'Jumlah:Q',
-            color = alt.Color('Emosi:N', scale = palette, legend = alt.Legend(orient = 'right', title = None)),
-            tooltip = ['Emosi', 'Jumlah', alt.Tooltip('Porsi:Q', format = '.1%')]
+            theta = 'Count:Q',
+            color = alt.Color('Emotion:N', scale = palette, legend = alt.Legend(orient = 'right', title = None)),
+            tooltip = ['Emotion', 'Count', alt.Tooltip('Share:Q', format = '.1%')]
         )
         areas = st.columns([1, 1.2]) if not compare else [st.container(), st.container()]
-        areas[0].markdown('**Distribusi emosi**')
+        areas[0].markdown('**Emotion distribution**')
         areas[0].altair_chart(ring.properties(height = 210), width = 'stretch')
 
     target = st.container() if single else areas[1]
-    target.markdown('**Probabilitas tiap emosi**' if single else '**Rata-rata keyakinan per prediksi emosi**')
+    target.markdown('**Probability by emotion**' if single else '**Average confidence by predicted emotion**')
     bars = base.encode(
-        x = alt.X('Rata:Q', scale = alt.Scale(domain = [0, 100]), axis = alt.Axis(title = 'Persen')),
-        y = alt.Y('Emosi:N', sort = list(LABELS), title = None),
-        tooltip = ['Emosi', alt.Tooltip('Rata:Q', format = '.2f', title = 'Persen')]
+        x = alt.X('Score:Q', scale = alt.Scale(domain = [0, 100]), axis = alt.Axis(title = 'Percent')),
+        y = alt.Y('Emotion:N', sort = list(LABELS), title = None),
+        tooltip = ['Emotion', alt.Tooltip('Score:Q', format = '.2f', title = 'Percent')]
     )
     bars = bars.mark_bar(size = 23, cornerRadiusEnd = 3).encode(color = color) + bars.mark_text(
         align = 'left', dx = 5, color = '#142C4A'
-    ).encode(text = alt.Text('Rata:Q', format = '.1f'))
+    ).encode(text = alt.Text('Score:Q', format = '.1f'))
     target.altair_chart(bars.properties(height = 192).configure_view(strokeWidth = 0), width = 'stretch')
 
 
@@ -96,72 +96,72 @@ def emotion_color(label):
 def show_table(frame):
     columns = [k for k in frame if not k.startswith('P ')]
     view = frame[columns].copy()
-    emotions = [k for k in columns if k == 'Emosi' or k in NAMES.values()]
+    emotions = [k for k in columns if k == 'Emotion' or k in NAMES.values()]
     styled = view.style.map(emotion_color, subset = emotions)
-    settings = {'Ulasan': st.column_config.TextColumn('Ulasan', width = 'large')}
+    settings = {'Review': st.column_config.TextColumn('Review', width = 'large')}
 
     for col in columns:
-        if col.startswith('Keyakinan'):
+        if col.startswith('Confidence'):
             settings[col] = st.column_config.ProgressColumn(col, min_value = 0, max_value = 100, format = '%.1f%%')
 
     st.dataframe(styled, column_config = settings, hide_index = True, width = 'stretch')
 
 
 def summary(frame):
-    counts = frame.Emosi.value_counts()
+    counts = frame.Emotion.value_counts()
     dominant = ', '.join(counts[counts == counts.max()].index)
-    cols = st.columns(3 if 'Sentimen' in frame else 2)
-    cols[0].metric('Ulasan unik', len(frame))
-    cols[1].metric('Emosi dominan', dominant if len(dominant) < 14 else 'Seri')
+    cols = st.columns(3 if 'Sentiment' in frame else 2)
+    cols[0].metric('Unique reviews', len(frame))
+    cols[1].metric('Top emotion', dominant if len(dominant) < 14 else 'Tie')
 
     if len(dominant) >= 14:
-        st.caption('Emosi dengan frekuensi tertinggi adalah ' + dominant + '.')
+        st.caption('The most frequent emotions are ' + dominant + '.')
 
-    if 'Sentimen' in frame:
+    if 'Sentiment' in frame:
         if len(frame) == 1:
-            cols[2].metric('Sentimen', frame.Sentimen.iloc[0])
+            cols[2].metric('Sentiment', frame.Sentiment.iloc[0])
         else:
-            cols[2].metric('Positif', f"{frame.Sentimen.eq('Positif').mean():.1%}")
+            cols[2].metric('Positive', f"{frame.Sentiment.eq('Positive').mean():.1%}")
 
     charts(frame)
 
 
 with st.sidebar:
-    st.header('Pengaturan')
-    st.caption('Model perlu waktu untuk dimuat saat pertama kali digunakan.')
+    st.header('Settings')
+    st.caption('The first prediction may take a minute while the model loads.')
     selected = st.selectbox('Model', list(NAMES), format_func = NAMES.get)
-    compare = st.checkbox('Bandingkan kedua model')
-    limit = st.slider('Batas ulasan unik', 1, 100, 50)
+    compare = st.checkbox('Compare both models')
+    limit = st.slider('Maximum unique reviews', 1, 100, 50)
     arms = ['kontrol', 'dapt_mtl'] if compare else [selected]
     settings = (tuple(arms), limit)
 
     st.divider()
     st.markdown('**IndoBERT Large**')
-    st.caption('Split produk, seed 128. Model DAPT + MTL memakai bobot sentimen 0,2.')
-    st.download_button('Unduh 15 contoh ulasan', sample, 'sample_reviews.csv', 'text/csv')
-    if st.button('Bersihkan hasil'):
+    st.caption('Reviews were grouped by product for training and testing. Both models use seed 128. DAPT + MTL uses a sentiment loss weight of 0.2.')
+    st.download_button('Download 15 sample reviews', sample, 'sample_reviews.csv', 'text/csv')
+    if st.button('Clear results'):
         st.session_state.pop('analysis', None)
         st.session_state.pop('missing_reviews', None)
 
-st.title('Emosi dalam ulasan produk')
-st.write('Kenali emosi pembeli dari ulasan berbahasa Indonesia dan periksa prediksi yang meragukan.')
+st.title('Emotions in Product Reviews')
+st.write('Identify emotions in Indonesian product reviews and compare predictions from two IndoBERT models.')
 
-a, b, c, d = st.tabs(['Link produk', 'Tempel ulasan', 'Unggah CSV', 'Coba satu kalimat'])
+a, b, c, d = st.tabs(['Product link', 'Paste reviews', 'Upload CSV', 'Single review'])
 
 with a:
     with st.form('product'):
-        url = st.text_input('Tautan produk Tokopedia atau Shopee', max_chars = 2048, placeholder = 'https://www.tokopedia.com/toko/produk')
-        st.caption('Setiap klik mengambil ulasan langsung dari halaman publik pertama. Kamu juga bisa menempelkan pesan berisi satu link produk.')
-        go = st.form_submit_button('Ambil dan analisis', type = 'primary')
+        url = st.text_input('Tokopedia or Shopee product link', max_chars = 2048, placeholder = 'https://www.tokopedia.com/store/product')
+        st.caption('Paste a product link or a message containing one link. The app fetches reviews directly from the first public page.')
+        go = st.form_submit_button('Fetch and analyze', type = 'primary')
 
     if go:
         st.session_state.pop('analysis', None)
         st.session_state.pop('missing_reviews', None)
         st.session_state.pop('copied_reviews', None)
         try:
-            with st.spinner('Mengambil ulasan dari marketplace. Jika koneksi lambat, aplikasi akan mencoba sekali lagi.'):
+            with st.spinner('Fetching reviews from the marketplace. The app will retry once if the connection times out.'):
                 site, product, items = fetch_reviews(url, limit)
-            analyze(items, f'{site}, halaman pertama ({product})')
+            analyze(items, f'{site}, first page ({product})')
         except ReviewsUnavailable as exc:
             st.session_state.missing_reviews = (str(exc), exc.product_url)
         except ScraperError as exc:
@@ -171,61 +171,61 @@ with a:
         message, product_url = st.session_state.missing_reviews
         st.info(message)
         if product_url:
-            st.link_button('Buka halaman produk', product_url)
+            st.link_button('Open product page', product_url)
 
         with st.form('copied'):
-            pasted = st.text_area('Salin ulasan pembeli lalu tempel di sini, satu per baris',
+            pasted = st.text_area('Paste customer reviews here, one per line',
                                   key = 'copied_reviews', height = 120, max_chars = 400000)
-            if st.form_submit_button('Analisis ulasan yang ditempel', type = 'primary'):
+            if st.form_submit_button('Analyze pasted reviews', type = 'primary'):
                 st.session_state.pop('analysis', None)
-                analyze(pasted.splitlines(), 'Ulasan yang ditempel manual')
+                analyze(pasted.splitlines(), 'Manually pasted reviews')
 
-    if st.button('Coba dengan 15 contoh ulasan'):
+    if st.button('Try 15 sample reviews'):
         st.session_state.pop('analysis', None)
-        analyze(read_csv(sample).ulasan.tolist(), 'Contoh ulasan buatan')
+        analyze(read_csv(sample).review.tolist(), 'Illustrative sample reviews')
 
 with b:
-    lines = st.text_area('Satu ulasan per baris', height = 145, max_chars = 400000, key = 'manual_reviews',
+    lines = st.text_area('One Indonesian review per line', height = 145, max_chars = 400000, key = 'manual_reviews',
                          placeholder = 'Bahan lembut dan jahitannya rapi.\nKecewa, barang yang datang berbeda.')
-    if st.button('Analisis ulasan', type = 'primary'):
+    if st.button('Analyze reviews', type = 'primary'):
         st.session_state.pop('analysis', None)
-        analyze(lines.splitlines(), 'Teks manual')
+        analyze(lines.splitlines(), 'Pasted reviews')
 
 with c:
-    upload = st.file_uploader('CSV berformat UTF-8 dengan judul kolom', type = 'csv')
+    upload = st.file_uploader('UTF-8 CSV file with column headers', type = 'csv')
     if upload is not None:
         try:
             data = read_csv(upload.getvalue())
-            col = st.selectbox('Kolom ulasan', data.columns.tolist())
-            st.caption('Membaca maksimal 5.000 baris awal. Teks kosong dan duplikat akan dilewati.')
-            if st.button('Analisis CSV', type = 'primary'):
+            col = st.selectbox('Review column', data.columns.tolist())
+            st.caption('The app reads the first 5,000 rows and skips blank and duplicate reviews.')
+            if st.button('Analyze CSV', type = 'primary'):
                 st.session_state.pop('analysis', None)
                 analyze(data[col].tolist(), 'CSV')
         except (ValueError, UnicodeError, pd.errors.ParserError):
-            st.warning('Periksa isi CSV, judul kolom, dan penyandian UTF-8.')
+            st.warning('Check that the CSV contains reviews, has column headers and uses UTF-8 encoding.')
 
 with d:
     with st.form('one'):
-        sentence = st.text_input('Tulis satu ulasan', value = 'Dusnya robek dan kemasannya terbuka.', max_chars = 4000)
-        if st.form_submit_button('Prediksi emosi', type = 'primary'):
+        sentence = st.text_input('Enter one review in Indonesian', value = 'Dusnya robek dan kemasannya terbuka.', max_chars = 4000)
+        if st.form_submit_button('Predict emotion', type = 'primary'):
             st.session_state.pop('analysis', None)
-            analyze([sentence], 'Satu kalimat')
+            analyze([sentence], 'Single review')
 
 if 'analysis' in st.session_state:
     origin, output, previous = st.session_state.analysis
     if settings != previous:
-        st.info('Pengaturan berubah. Jalankan analisis lagi untuk melihat hasil baru.')
+        st.info('Settings changed. Run the analysis again to update your results.')
     else:
         st.divider()
-        st.subheader('Hasil analisis')
-        st.text(origin + '. Hasil hanya mencakup ulasan unik yang berhasil dibaca.')
+        st.subheader('Analysis results')
+        st.text(origin + '. Results include only unique reviews that the app could read.')
         primary = output[arms[0]]
         table = primary.copy()
 
         if compare:
             other = output['dapt_mtl']
-            changed = primary.Emosi.ne(other.Emosi)
-            st.write(f'Kedua model memberi label berbeda pada **{changed.sum()} dari {len(primary)} ulasan**.')
+            changed = primary.Emotion.ne(other.Emotion)
+            st.write(f'The models disagreed on **{changed.sum()} of {len(primary)}** reviews.')
 
             for key, column in zip(arms, st.columns(2)):
                 with column:
@@ -233,14 +233,14 @@ if 'analysis' in st.session_state:
                     summary(output[key])
 
             table = pd.DataFrame({
-                'Ulasan': primary.Ulasan,
-                NAMES['kontrol']: primary.Emosi,
-                'Keyakinan ' + NAMES['kontrol']: primary.Keyakinan,
-                NAMES['dapt_mtl']: other.Emosi,
-                'Keyakinan ' + NAMES['dapt_mtl']: other.Keyakinan,
-                'Sentimen': other.Sentimen,
-                'Berbeda': changed.map({True: 'Ya', False: 'Tidak'}),
-                'Catatan': (primary.Catatan.ne('') | other.Catatan.ne('')).map({True: 'Kurang yakin', False: ''})
+                'Review': primary.Review,
+                NAMES['kontrol']: primary.Emotion,
+                'Confidence ' + NAMES['kontrol']: primary.Confidence,
+                NAMES['dapt_mtl']: other.Emotion,
+                'Confidence ' + NAMES['dapt_mtl']: other.Confidence,
+                'Sentiment': other.Sentiment,
+                'Disagreement': changed.map({True: 'Yes', False: 'No'}),
+                'Note': (primary.Note.ne('') | other.Note.ne('')).map({True: 'Low confidence', False: ''})
             })
             for key, values in output.items():
                 for col in values:
@@ -250,35 +250,35 @@ if 'analysis' in st.session_state:
             st.write('Model **' + NAMES[selected] + '**')
             summary(primary)
 
-        st.subheader('Rincian ulasan')
-        labels = st.multiselect('Filter emosi pada salah satu model' if compare else 'Filter emosi',
-                                list(LABELS), key = 'emotion_filter', placeholder = 'Semua emosi')
+        st.subheader('Review details')
+        labels = st.multiselect('Filter by emotion from either model' if compare else 'Filter by emotion',
+                                list(LABELS), key = 'emotion_filter', placeholder = 'All emotions')
         visible = pd.Series(True, index = table.index)
         if labels:
-            visible = primary.Emosi.isin(labels)
+            visible = primary.Emotion.isin(labels)
             if compare:
-                visible = visible | other.Emosi.isin(labels)
+                visible = visible | other.Emotion.isin(labels)
 
-        if compare and st.checkbox('Hanya prediksi berbeda', key = 'diff_filter'):
+        if compare and st.checkbox('Show only disagreements', key = 'diff_filter'):
             visible = visible & changed
 
         shown = table[visible]
         if shown.empty:
-            st.info('Tidak ada ulasan yang memenuhi filter.')
+            st.info('No reviews match these filters.')
         else:
             show_table(shown)
-            st.caption('Kurang yakin berarti probabilitas tertinggi di bawah 50% pada setidaknya satu model.')
-            with st.expander('Contoh dengan keyakinan tertinggi per emosi'):
+            st.caption('Low confidence means at least one model assigned less than 50% probability to its top prediction.')
+            with st.expander('Most confident prediction for each emotion'):
                 for key, values in output.items():
                     st.markdown('**' + NAMES[key] + '**')
-                    for label, group in values[visible].groupby('Emosi'):
-                        best = group.loc[group.Keyakinan.idxmax()]
-                        st.write(f'{label} ({best.Keyakinan:.1f}%)')
-                        st.text(best.Ulasan)
+                    for label, group in values[visible].groupby('Emotion'):
+                        best = group.loc[group.Confidence.idxmax()]
+                        st.write(f'{label} ({best.Confidence:.1f}%)')
+                        st.text(best.Review)
 
-            st.download_button('Unduh hasil sesuai filter', export_csv(shown), 'hasil_emosi.csv', 'text/csv')
+            st.download_button('Download filtered results', export_csv(shown), 'emotion_results.csv', 'text/csv')
 
 st.divider()
-st.caption('Prototipe penelitian PRDECT-ID. Macro F1 ensemble berkisar 65% sampai 71%. Demo menggunakan satu seed. '
-           'Fear dan Sadness sering tertukar. Keyakinan model tidak menjamin prediksi benar.')
-st.caption('Untuk demo akademik skala kecil. Hasil hanya tersedia selama sesi. Hindari memasukkan data pribadi.')
+st.caption('This PRDECT-ID research demo uses one training seed. Ensembles scored approximately 65% to 71% macro F1 in the study. '
+           'The models often confuse Fear and Sadness. Even confident predictions can be wrong.')
+st.caption('Results are available only during this session. Please leave out personal information.')

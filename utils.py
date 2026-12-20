@@ -33,11 +33,11 @@ def clean(items, limit):
 
 def read_csv(data):
     if len(data) > 3 * 1024 * 1024:
-        raise ValueError('Ukuran CSV maksimal 3 MB.')
+        raise ValueError('CSV files must be 3 MB or smaller.')
 
     first = data.decode('utf-8-sig').splitlines()
     if not first:
-        raise ValueError('File kosong.')
+        raise ValueError('The file is empty.')
 
     separator = max([',', '\t', chr(59)], key = first[0].count)
     frame = pd.read_csv(
@@ -45,22 +45,22 @@ def read_csv(data):
         encoding = 'utf-8-sig', nrows = 5000, index_col = False
     )
     if frame.empty:
-        raise ValueError('CSV perlu memiliki judul kolom dan satu baris data.')
+        raise ValueError('The CSV needs column headers and at least one row of data.')
 
     return frame
 
 
 def results(texts, scores, sentiment):
     df = pd.DataFrame({
-        'Ulasan': texts,
-        'Emosi': [LABELS[i] for i in scores.argmax(1)],
-        'Keyakinan': (scores.max(1) * 100).round(2),
-        'Catatan': ['Kurang yakin' if x < 0.5 else '' for x in scores.max(1)]
+        'Review': texts,
+        'Emotion': [LABELS[i] for i in scores.argmax(1)],
+        'Confidence': (scores.max(1) * 100).round(2),
+        'Note': ['Low confidence' if x < 0.5 else '' for x in scores.max(1)]
     })
 
     if sentiment is not None:
-        df['Sentimen'] = ['Positif' if p > 0.5 else 'Negatif' for p in sentiment]
-        df['P positif'] = sentiment.round(5)
+        df['Sentiment'] = ['Positive' if p > 0.5 else 'Negative' for p in sentiment]
+        df['P positive'] = sentiment.round(5)
 
     for i, label in enumerate(LABELS):
         df['P ' + label] = scores[:, i].round(6)
@@ -70,5 +70,5 @@ def results(texts, scores, sentiment):
 
 def export_csv(frame):
     safe = frame.copy()
-    safe['Ulasan'] = safe['Ulasan'].map(lambda t: "'" + t if t.lstrip().startswith(('=', '-', '+', '@')) else t)
+    safe['Review'] = safe['Review'].map(lambda t: "'" + t if t.lstrip().startswith(('=', '-', '+', '@')) else t)
     return safe.to_csv(index = False).encode('utf-8-sig')
