@@ -8,6 +8,8 @@ Demo membandingkan dua model. Model **Kontrol** belajar mengenali emosi dari ula
 
 ## Cara mencoba demo
 
+[Buka demo di Streamlit](https://ecommercereviewemotion.streamlit.app/)
+
 1. Pilih **Coba satu kalimat**, masukkan ulasan, lalu klik **Prediksi emosi**.
 2. Lihat emosi yang dipilih model dan probabilitas untuk setiap emosi di bagian **Hasil analisis**.
 3. Untuk membandingkan hasilnya, centang **Bandingkan kedua model** di bagian **Pengaturan**, lalu jalankan prediksi lagi.
