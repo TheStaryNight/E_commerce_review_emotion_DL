@@ -70,5 +70,6 @@ def results(texts, scores, sentiment):
 
 def export_csv(frame):
     safe = frame.copy()
-    safe['Review'] = safe['Review'].map(lambda t: "'" + t if t.lstrip().startswith(('=', '-', '+', '@')) else t)
+    column = 'Review' if 'Review' in safe else 'Ulasan'
+    safe[column] = safe[column].map(lambda t: "'" + t if t.lstrip().startswith(('=', '-', '+', '@')) else t)
     return safe.to_csv(index = False).encode('utf-8-sig')

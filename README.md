@@ -12,6 +12,8 @@ Demo membandingkan dua model. **IndoBERT Baseline** menggunakan IndoBERT Large y
 
 [Buka demo di Streamlit](https://ecommercereviewemotion.streamlit.app/)
 
+Di panel **Settings**, pilih **Language / Bahasa** untuk beralih antara English dan Bahasa Indonesia. Hasil prediksi tetap tersedia saat bahasa berubah. Gunakan ulasan berbahasa Indonesia untuk kedua pilihan bahasa.
+
 1. Pilih **Single review**, masukkan ulasan, lalu klik **Predict emotion**.
 2. Lihat emosi yang dipilih model dan probabilitas untuk setiap emosi di bagian **Analysis results**.
 3. Untuk membandingkan hasilnya, centang **Compare both models** di bagian **Settings**, lalu jalankan prediksi lagi.
